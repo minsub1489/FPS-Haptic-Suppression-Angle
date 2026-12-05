@@ -130,7 +130,10 @@
 .lobby-top { top:28px; left:48px; right:48px; padding-bottom:18px; border-bottom-width:1px; border-bottom-color:rgba(106,190,188,.28); }
 .brand { font-size:18px; letter-spacing:4px; color:rgb(231,241,232); }
 .lobby-top > .eyebrow { font-size:11px; letter-spacing:2px; color:rgb(136,202,198); background-color:rgba(7,19,23,.8); border-left-width:2px; border-left-color:rgb(87,202,196); padding-left:12px; }
-.lobby-content { top:103px; left:48px; bottom:80px; width:540px; max-width:45%; }
+.lobby-content { top:103px; left:48px; bottom:180px; width:540px; max-width:45%; }
+.study-start-panel { position:absolute; left:48px; bottom:80px; width:540px; max-width:45%; padding-top:10px; border-top-width:1px; border-top-color:rgba(106,190,188,.28); }
+.study-start-panel .button { height:50px; margin-bottom:0; font-size:17px; }
+.study-start-panel .small { font-size:12px; margin-bottom:8px; }
 .lobby-content .hero { font-size:50px; letter-spacing:-1px; margin-bottom:14px; }
 .lobby-content .description { font-size:16px; margin-bottom:20px; color:rgb(177,198,196); }
 .lobby-content .eyebrow { font-size:11px; letter-spacing:3px; margin-bottom:10px; }
@@ -253,3 +256,34 @@
 .motion-preference > .unity-base-field__input { flex-grow:0; flex-shrink:0; width:24px; min-width:24px; height:18px; }
 .motion-preference .unity-toggle__checkmark { width:12px; height:12px; border-width:1px; border-color:rgb(96,157,154); background-color:rgba(39,72,76,.8); }
 .motion-preference .unity-toggle__input:checked > .unity-toggle__checkmark { background-color:rgb(78,168,157); }
+
+.survival-health-track {
+    width: 248px;
+    height: 22px;
+    margin-top: 12px;
+    overflow: hidden;
+    border-width: 1px;
+    border-color: rgba(242,155,142,.50);
+    border-radius: 2px;
+    background-color: rgb(29,14,15);
+}
+.survival-health-trail, .survival-health-fill {
+    position: absolute;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    background-color: rgb(229,158,124);
+}
+.survival-health-fill { background-color: rgb(192,42,49); }
+.survival-health-label {
+    position: absolute;
+    left: 7px;
+    right: 4px;
+    top: 0;
+    bottom: 0;
+    font-size: 13px;
+    color: rgb(255,241,229);
+    -unity-text-align: middle-left;
+    -unity-font-style: bold;
+    text-shadow: 0 1px 3px rgb(27,9,10);
+}

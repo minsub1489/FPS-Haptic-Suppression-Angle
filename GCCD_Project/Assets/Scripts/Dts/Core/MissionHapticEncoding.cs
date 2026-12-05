@@ -27,8 +27,14 @@ namespace GCCD.Dts
 
     public static class MissionHapticEncoding
     {
-        public const int DurationMilliseconds=200;
-        public const string Version="x40-single-motor-custom-distance-v4";
+        public const int DurationMilliseconds=1000;
+        public const string Version="x40-single-motor-custom-distance-configurable-ms-v6";
+        public static int DurationFromSeconds(double seconds)
+        {
+            if(double.IsNaN(seconds)||double.IsInfinity(seconds)||seconds<.1||seconds>5)
+                throw new ArgumentException("진동 시간은 0.1~5초로 입력하세요.");
+            return (int)Math.Round(seconds*1000,MidpointRounding.AwayFromZero);
+        }
         const int MiddleRow = 2;
         const double RowStepDegrees = 15;
         public static double CheckDistance(int level)

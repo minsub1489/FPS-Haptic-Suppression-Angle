@@ -13,7 +13,7 @@ namespace GCCD.Dts
         readonly List<LineRenderer> tracerPool = new List<LineRenderer>();
         readonly double[] tracerDeadlines = new double[8];
         Material particleGlow, particleDust, droneHull, droneSteel, droneRubber, droneAmber, droneCyan, droneLens;
-        ParticleSystem impactSparks, impactDust, muzzleSmoke;
+        ParticleSystem impactSparks, impactDust, muzzleSmoke, zombieBlood;
         float visualTime;
         bool visualPaused;
         int tracerIndex;
@@ -28,8 +28,7 @@ namespace GCCD.Dts
 
         void BuildPresentation()
         {
-            BuildEnhancedScenery();
-            GradeTerminalLighting();
+            if(!IsMainExperiment && !IsSurvival){BuildEnhancedScenery();GradeTerminalLighting();}
             particleGlow = new Material(Resources.Load<Shader>("VisualUpgrade/ParticleGlow"));
             particleGlow.name = "Mission additive particles";
             particleDust = new Material(Resources.Load<Shader>("VisualUpgrade/ParticleDust"));
@@ -39,7 +38,7 @@ namespace GCCD.Dts
             EnsureDroneMaterials();
 
             // Soft dust, local to lit room ceilings. No random calls alter the mission seed.
-            foreach (int side in new[]{-1,1})
+            foreach (int side in IsMainExperiment || IsSurvival?new int[0]:new[]{-1,1})
             {
                 for (int i=0; i<4; i++)
                 {
@@ -58,6 +57,22 @@ namespace GCCD.Dts
             var dustShape=impactDust.shape; dustShape.enabled=true;dustShape.shapeType=ParticleSystemShapeType.Cone;dustShape.angle=40;dustShape.radius=.04f;
             muzzleSmoke=Particles("Pooled muzzle vapor",particleDust,48,new Color(.66f,.69f,.7f,.15f),.06f,.4f,.45f);
             var smokeShape=muzzleSmoke.shape;smokeShape.enabled=true;smokeShape.shapeType=ParticleSystemShapeType.Cone;smokeShape.angle=15;smokeShape.radius=.025f;
+
+            if (IsSurvival)
+            {
+                zombieBlood = Particles("Zombie blood spray", particleDust, 150, new Color(.73f,.018f,.03f), .18f, .32f, 2f);
+                var blood = zombieBlood.main;
+                blood.startColor = new ParticleSystem.MinMaxGradient(new Color(.31f,.01f,.02f), new Color(.83f,.028f,.045f));
+                blood.startSize = new ParticleSystem.MinMaxCurve(.085f,.195f);
+                blood.startSpeed = new ParticleSystem.MinMaxCurve(1.25f,2.8f);
+                blood.startLifetime = new ParticleSystem.MinMaxCurve(.21f,.38f);
+                blood.gravityModifier = .85f;
+                var spray = zombieBlood.shape;
+                spray.enabled = true;
+                spray.shapeType = ParticleSystemShapeType.Cone;
+                spray.angle = 52f;
+                spray.radius = .035f;
+            }
 
             // The existing muzzle activation/timing still owns the flash.
             muzzle.GetComponent<Renderer>().enabled=false;
@@ -80,7 +95,7 @@ namespace GCCD.Dts
                 for(int i=0;i<64;i++){float angle=i*Mathf.PI*2/64;ring.SetPosition(i,new Vector3(Mathf.Sin(angle)*.62f,.025f,Mathf.Cos(angle)*.62f));}
                 recoveryRings.Add(ring);
             }
-            RenderSettings.fog=true;
+            RenderSettings.fog=!IsMainExperiment;
         }
 
         void GradeTerminalLighting()
@@ -163,6 +178,14 @@ namespace GCCD.Dts
             Quaternion rotation=Quaternion.LookRotation(normal);
             impactSparks.transform.SetPositionAndRotation(point+normal*.02f,rotation);impactSparks.Play();impactSparks.Emit(9);
             impactDust.transform.SetPositionAndRotation(point+normal*.04f,rotation);impactDust.Play();impactDust.Emit(4);
+        }
+
+        void PresentZombieBlood(Vector3 point, Vector3 normal)
+        {
+            if (!zombieBlood) return;
+            zombieBlood.transform.SetPositionAndRotation(point + normal * .04f, Quaternion.LookRotation(normal));
+            zombieBlood.Play();
+            zombieBlood.Emit(24);
         }
 
         void LateUpdate()

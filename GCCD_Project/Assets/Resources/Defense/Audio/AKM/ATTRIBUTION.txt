@@ -1,0 +1,11 @@
+GCCD — Game mode AKM firing effect
+
+Source: “AK47 Fire into Street.aif” by Franki-01234 (Freesound, sound 201670).
+https://freesound.org/people/Franki-01234/sounds/201670/
+License: CC0 1.0 Universal — https://creativecommons.org/publicdomain/zero/1.0/
+
+The author identifies the gun as a Russian AKM firing blanks for a film.
+GCCD uses the published high-quality audio rendition. The first report and the
+end-of-burst reflection are excerpted and crossfaded into one sound effect.
+The edit removes low rumble, adjusts gain, fades the tail, and is saved as
+48 kHz stereo PCM WAV. There is no additional report in the excerpt.

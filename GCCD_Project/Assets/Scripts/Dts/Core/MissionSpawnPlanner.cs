@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 namespace GCCD.Dts
 {
+    [Serializable]
     public struct MissionSpawnPoint {public double X,Z;}
     public static class MissionSpawnPlanner
     {

@@ -11,11 +11,13 @@ namespace GCCD.Dts
     {
         public string status="NOT_ATTEMPTED",error="",device="",utc="";
         public int request_id=-1;public bool submitted,simulated;
+        public bool player_active_observed;
         public double submit_started,submit_returned;
     }
     public sealed class BhapticsAdapter
     {
         readonly LocalPlayerClient local=new LocalPlayerClient();
+        public bool PlayerOutputActive=>useLocal&&local.OutputActive;
         bool useLocal;public string Transport {get{return useLocal?"local-player-v1":"not-connected";}}
         public Func<double> Clock;
         double Now {get{return Clock!=null?Clock():Time.realtimeSinceStartupAsDouble;}}

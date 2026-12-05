@@ -1,0 +1,12 @@
+GCCD — Game mode zombie audio
+
+Growl, pain and death vocals: Zombies Sound Pack by artisticdude.
+https://opengameart.org/content/zombies-sound-pack
+License: CC0 1.0 Universal — https://creativecommons.org/publicdomain/zero/1.0/
+The recordings were brought forward from the earlier GCCD defense branch and
+edited to mono with trims, gain, filtering and fades for positional playback.
+
+Concrete steps and impact layers: original procedural GCCD defense effects
+from scripts/build-defense-audio.py on the feat/experiment-defense-modes
+branch. The short shot impact combines the pain vocal with two filtered
+transients. Body fall combines filtered low thud and footstep textures.

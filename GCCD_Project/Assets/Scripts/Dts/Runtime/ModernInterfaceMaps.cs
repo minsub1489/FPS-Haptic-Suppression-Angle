@@ -35,9 +35,9 @@ namespace GCCD.Dts
         {
             bool answering=game&&mission.IsThreatResponse;responseOverlay.style.display=answering?DisplayStyle.Flex:DisplayStyle.None;
             mapPanel.style.display=game&&mission.MapVisible&&!mission.IsComplete?DisplayStyle.Flex:DisplayStyle.None;
-            if(game&&mission.MapVisible){miniMap.PlayerPosition=mission.transform.position;miniMap.PlayerYaw=mission.transform.eulerAngles.y;miniMap.Supplies=mission.SupplyPositions;miniMap.Refresh();}
+            if(game&&mission.MapVisible){miniMap.PlayerPosition=mission.transform.position;miniMap.PlayerYaw=mission.transform.eulerAngles.y;miniMap.Supplies=mission.SupplyPositions;miniMap.OpenArena=true;miniMap.Refresh();}
             if(!answering)return;
-            hud.style.display=DisplayStyle.None;responseMap.PlayerPosition=mission.ResponseObserver;responseMap.PlayerYaw=mission.ResponseYaw;responseMap.Markers=mission.ResponseMarkers;responseMap.Interactive=mission.ResponseReady;responseMap.Refresh();
+            hud.style.display=DisplayStyle.None;responseMap.PlayerPosition=mission.ResponseObserver;responseMap.PlayerYaw=mission.ResponseYaw;responseMap.Markers=mission.ResponseMarkers;responseMap.Interactive=mission.ResponseReady;responseMap.OpenArena=true;responseMap.Refresh();
             responseHelp.text=mission.ResponseReady?"당시 내 위치와 방향을 기준으로, 느껴진 위협의 위치를 지도에 찍어 주세요.":"진동이 끝나면 위치를 표시할 수 있습니다.";
             responseEventCount.text=$"위협 발생 {mission.ThreatEventsOccurred}회";
             responseSubmit.SetEnabled(mission.ResponseReady);responseUndo.SetEnabled(mission.ResponseReady);responseClear.SetEnabled(mission.ResponseReady);

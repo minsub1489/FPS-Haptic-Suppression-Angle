@@ -12,6 +12,7 @@ namespace GCCD.Dts
         Label[] compassTicks;
         Label compassHeading, missionClock, toastTitle, toastDetail, systemReadout;
         LobbyFieldDisplay fieldDisplay;
+        Label fieldCode;
         Toggle reducedMotionToggle;
         MissionDemo presentationMission;
         VisualElement popupPanelRoot;
@@ -37,8 +38,8 @@ namespace GCCD.Dts
             lobbyInstrumentation.AddToClassList("lobby-instrumentation");
             lobby.Insert(2, lobbyInstrumentation);
             var frame = Element(lobbyInstrumentation, "field-frame");
-            Label(frame, "OUTPOST / 07", "field-code");
-            Label(frame, "PERIMETER RECONNAISSANCE", "field-caption");
+            fieldCode = Label(frame, "GCCD / EXPERIMENT", "field-code");
+            Label(frame, "DIRECTION AND DISTANCE", "field-caption");
             fieldDisplay = new LobbyFieldDisplay();
             frame.Add(fieldDisplay);
             Label(frame, "360°", "field-angle");
@@ -136,6 +137,7 @@ namespace GCCD.Dts
 
         void TidyLobbySetup()
         {
+            if(lobby.Q("studyAngles")!=null)return;
             // Move the existing controls without replacing their values, names, or callbacks.
             var player = lobby.Q<TextField>("participantName");
             var angle = lobby.Q<DropdownField>("studyAngle");
@@ -169,7 +171,7 @@ namespace GCCD.Dts
             }
             bool game = mission && mission.HasWorld;
             bool home = platform.enabled && platform.Phase == TrialPhase.Setup && !platform.AdvancedVisible;
-            bool running = game && !mission.IsPaused && !mission.IsComplete && !mission.MapVisible && !mission.IsThreatResponse;
+            bool running = game && !mission.IsMainExperiment && !mission.IsPaused && !mission.IsComplete && !mission.MapVisible && !mission.IsThreatResponse;
             if (!home && !running)
             {
                 missionChrome.style.display = DisplayStyle.None;

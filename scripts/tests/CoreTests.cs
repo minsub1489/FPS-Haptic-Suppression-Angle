@@ -15,6 +15,125 @@ class CoreTests
     static MotorProfile Profile() { return MotorProfile.Virtual(); }
     static void Main()
     {
+        Test("survival alternates two comparison rounds on the same wave schedule", () => {
+            Eq(string.Join(",",SurvivalPlan.Rounds(30,0).Select(r=>r.Angle)), "0,30");
+            Eq(string.Join(",",SurvivalPlan.Rounds(30,1).Select(r=>r.Angle)), "30,0");
+            Eq(string.Join(",",SurvivalPlan.Rounds(30,8).Select(r=>r.Angle)), "0,30");
+            var settings = new SurvivalSettings { seed=481,durationMs=5000,cadence=5.2 };
+            settings.Validate();
+            var plan = SurvivalPlan.Waves(settings);
+            Eq(plan.Select(w => w.Id).Distinct().Count(), plan.Length);
+            Eq(plan.Last().At < SurvivalPlan.LimitSeconds, true);
+            Eq(plan.Zip(plan.Skip(1), (a,b) => b.At - a.At > 5).All(x => x), true);
+            Eq(plan.Select(w => w.Candidates[0].Bearing).Distinct().Count() >= 8, true);
+            var first = plan.SelectMany(w => w.Candidates).ToArray();
+            Eq(SurvivalPlan.Waves(settings).SelectMany(w => w.Candidates).SequenceEqual(first), true);
+            settings.seed++;
+            Eq(SurvivalPlan.Waves(settings).SelectMany(w => w.Candidates).SequenceEqual(first), false);
+            settings.cadence = 3;
+            Throws(() => settings.Validate());
+        });
+        Test("one survival wave filters only haptic targets", () => {
+            var wave = new SurvivalPlan.Wave {
+                Candidates = new[] { new SurvivalPlan.Spawn { Id="A", Bearing=350, Radius=12 },
+                    new SurvivalPlan.Spawn { Id="B", Bearing=4, Radius=16 },
+                    new SurvivalPlan.Spawn { Id="C", Bearing=65, Radius=18 } }
+            };
+            Eq(string.Join(",",wave.HapticTargets(0).Select(z => z.Id)), "A,B,C");
+            Eq(string.Join(",",wave.HapticTargets(30).Select(z => z.Id)), "A,C");
+            Eq(wave.Candidates.Length, 3);
+        });
+        Test("one zombie count samples all slots throughout the annulus", () => {
+            var settings = new SurvivalSettings { seed=481, limit=600, cadence=3, nearRadius=12, farRadius=24, minZombieCount=7, maxZombieCount=7 };
+            settings.Validate();
+            var waves = SurvivalPlan.Waves(settings);
+            Eq(waves.All(w => w.Candidates.Length==7 && w.HapticTargets(0).Length==7), true);
+            var positions = waves.SelectMany(w => w.Candidates).ToArray();
+            Eq(positions.Select(z => z.Id).Distinct().Count(), positions.Length);
+            Eq(positions.All(z => z.Radius > 12 && z.Radius < 24), true);
+            foreach (var slot in positions.GroupBy(z => z.SlotIndex))
+            {
+                Eq(slot.Select(z => (int)((z.Radius-12)/2)).Distinct().Count(), 6);
+                Eq(slot.Select(z => (int)(z.Bearing/30)).Distinct().Count(), 12);
+            }
+            double meanAreaFraction = positions.Average(z => (z.Radius*z.Radius-144)/432);
+            Eq(Math.Abs(meanAreaFraction-.5)<.035, true);
+            var practice = SurvivalPlan.Waves(settings, true).Single().Candidates.Single();
+            Eq(practice.Bearing, 0d);
+            Eq(practice.Radius > 12 && practice.Radius < 24, true);
+            settings.minZombieCount = settings.maxZombieCount = 1;
+            settings.Validate();
+            Eq(SurvivalPlan.Waves(settings).All(w => w.Candidates.Length==1), true);
+            settings.minZombieCount = settings.maxZombieCount = 12;
+            settings.Validate();
+            Eq(SurvivalPlan.Waves(settings).All(w => w.Candidates.Length==12), true);
+            settings.minZombieCount = 0;
+            Throws(() => settings.Validate());
+            settings.minZombieCount = 1;
+            settings.maxZombieCount = 13;
+            Throws(() => settings.Validate());
+            settings.minZombieCount = 6;
+            settings.maxZombieCount = 5;
+            Throws(() => settings.Validate());
+            settings = new SurvivalSettings();
+            Eq(settings.projectileSpeed, 12f);
+            settings.projectileSpeed = 1.5f;
+            Throws(() => settings.Validate());
+            settings.projectileSpeed = 61f;
+            Throws(() => settings.Validate());
+        });
+        Test("survival comparison sequence splits A and B equally in random order", () => {
+            var badSettings = new SurvivalSettings { mode = SurvivalMode.Comparison, comparisonCount = 3 };
+            Throws(() => badSettings.Validate());
+            badSettings.comparisonCount = 0;
+            Throws(() => badSettings.Validate());
+            badSettings.comparisonCount = 102;
+            Throws(() => badSettings.Validate());
+            var validSettings = new SurvivalSettings { mode = SurvivalMode.Comparison, comparisonCount = 10, seed = 42906 };
+            validSettings.Validate();
+
+            var seenSequences = new HashSet<string>();
+            for (int run = 0; run < 20; run++)
+            {
+                var seq = SurvivalPlan.ComparisonSequence(45, 10);
+                Eq(seq.Length, 20);
+                var pairs = seq.Where(r => r.PairRound == 1).ToArray();
+                Eq(pairs.Length, 10);
+                Eq(pairs.Count(r => r.PairOrder == "A"), 5);
+                Eq(pairs.Count(r => r.PairOrder == "B"), 5);
+                for (int p = 0; p < 10; p++)
+                {
+                    var r1 = seq[p * 2];
+                    var r2 = seq[p * 2 + 1];
+                    Eq(r1.PairIndex, p + 1);
+                    Eq(r2.PairIndex, p + 1);
+                    Eq(r1.PairOrder, r2.PairOrder);
+                    Eq(r1.Angle, r1.PairOrder == "A" ? 0 : 45);
+                    Eq(r2.Angle, r1.PairOrder == "A" ? 45 : 0);
+                }
+                seenSequences.Add(string.Concat(pairs.Select(r => r.PairOrder)));
+            }
+            Eq(seenSequences.Count >= 10, true);
+
+            var pair1 = SurvivalPlan.WavesForPair(validSettings, 1);
+            var pair2 = SurvivalPlan.WavesForPair(validSettings, 2);
+            Eq(SurvivalPlan.WavesForPair(validSettings, 2).SelectMany(w => w.Candidates)
+                .SequenceEqual(pair2.SelectMany(w => w.Candidates)), true);
+            Eq(pair1.SelectMany(w => w.Candidates).SequenceEqual(pair2.SelectMany(w => w.Candidates)), false);
+        });
+        Test("variable wave counts reproduce with the same seed across angles", () => {
+            var settings = new SurvivalSettings { seed=481, limit=180, minZombieCount=2, maxZombieCount=5, mode=SurvivalMode.Simultaneous, angle=0 };
+            settings.Validate();
+            var baseline = SurvivalPlan.Waves(settings);
+            settings.angle=180;
+            var candidate = SurvivalPlan.Waves(settings);
+            Eq(baseline.Select(w=>w.Candidates.Length).Distinct().OrderBy(count=>count).SequenceEqual(new[] {2,3,4,5}), true);
+            Eq(baseline.Select(w=>w.At).SequenceEqual(candidate.Select(w=>w.At)), true);
+            Eq(baseline.Length,candidate.Length);
+            for (int i=0;i<baseline.Length;i++)
+                Eq(baseline[i].Candidates.SequenceEqual(candidate[i].Candidates),true);
+            Eq(candidate.Any(w=>w.HapticTargets(180).Length < w.Candidates.Length), true);
+        });
         Test("0 retains coincident sources",()=>Eq(ThreatPolicy.Apply(new[]{T("A",0,6),T("B",0,9),T("C",0,11)},0).Kept.Length,3));
         foreach(int angle in new[]{15,30,45,60,90}) { int theta=angle; Test(theta+" inclusive boundary",()=>Eq(ThreatPolicy.Apply(new[]{T("A",350,6),T("B",350+theta/2.0,7)},theta).Kept.Length,1)); }
         Test("suppressed source never suppresses",()=>Eq(string.Join(",",ThreatPolicy.Apply(ABC(),90).Kept.Select(t=>t.Id)),"A,C"));
@@ -287,6 +406,12 @@ class CoreTests
         Test("terminal service hatch requires crouch",()=>{Eq(MissionFloorPlan.Walkable(29,17,1.8,.3),false);Eq(MissionFloorPlan.Walkable(29,17,1,.3),true);});
         Test("expanded enemies include safe indoor positions",()=>{var p=MissionSpawnPlanner.Plan(124,10,0,-14,0,false,(x,z)=>!MissionFloorPlan.Walkable(x,z,2.2,.7),true);Eq(p.Any(x=>Math.Abs(x.X)>12),true);Eq(p.All(x=>MissionFloorPlan.Walkable(x.X,x.Z,2.2,.7)),true);});
         Test("mission clock freezes and resumes without deadline drift",()=>{var c=new MissionPlayClock();Near(c.Read(10),10);c.SetPaused(true,10);Near(c.Read(80),10);c.SetPaused(true,90);c.SetPaused(false,100);Near(c.Read(102),12);});
+        Test("open response map accepts every bearing and all four boundaries",()=>{
+            var r=new MissionLocationResponse();r.Begin(12);
+            for(int angle=0;angle<360;angle++){double rad=angle*Math.PI/180;Eq(r.Toggle(39.99*Math.Sin(rad),39.99*Math.Cos(rad)),true);r.Clear();}
+            foreach(double x in new[]{-40.0,0,40})foreach(double z in new[]{-40.0,0,40}){Eq(r.Toggle(x,z),true);r.Clear();}
+            Throws(()=>r.Toggle(40.001,0));Throws(()=>r.Toggle(0,-40.001));
+        });
         Test("response accepts optional marks and explicit empty completion",()=>{var r=new MissionLocationResponse();r.Begin(3);Eq(r.Active,true);Eq(r.Markers.Length,0);r.Complete();Eq(r.Active,false);Eq(r.Markers.Length,0);});
         Test("response markers toggle without exposing source count",()=>{var r=new MissionLocationResponse();r.Begin(3);r.Toggle(-20,8);r.Toggle(21,18);Eq(r.Markers.Length,2);r.Toggle(-20,8);Eq(r.Markers.Length,1);r.Complete();Eq(r.Toggle(0,0),false);r.Begin(3);Eq(r.Markers.Length,0);});
         Test("FPS mark limit blocks additions but allows replacement",()=>{
@@ -362,6 +487,11 @@ class CoreTests
             Throws(()=>new MissionStrengths(80,50,0));
         });
         Test("distance checks reject invalid selection",()=>{Throws(()=>MissionHapticEncoding.CheckFrame(-1,0,X40Layout.Profile()));Throws(()=>MissionHapticEncoding.CheckFrame(0,3,X40Layout.Profile()));});
+        Test("wearable-confirmed mission pulse lasts one second",()=>Eq(MissionHapticEncoding.DurationMilliseconds,1000));
+        Test("main pulse seconds convert to bounded milliseconds",()=>{
+            foreach(double seconds in new[]{.1,.35,1.5,5})Eq(MissionHapticEncoding.DurationFromSeconds(seconds),(int)(seconds*1000));
+            foreach(double seconds in new[]{double.NaN,double.PositiveInfinity,.099,5.001})Throws(()=>MissionHapticEncoding.DurationFromSeconds(seconds));
+        });
         Console.WriteLine("RESULT " + passed + " passed, " + failed + " failed");
         Environment.ExitCode=failed==0?0:1;
     }

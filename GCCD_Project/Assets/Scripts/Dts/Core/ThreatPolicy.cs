@@ -32,6 +32,11 @@ namespace GCCD.Dts
         public static PolicyResult Apply(IEnumerable<Threat> input,int theta)
         {
             if(input==null||!Conditions.Contains(theta)) throw new ArgumentException("Expected six-condition theta and a snapshot.");
+            return ApplyAngle(input,theta);
+        }
+        public static PolicyResult ApplyAngle(IEnumerable<Threat> input,double theta)
+        {
+            Angles.Finite(theta);if(input==null||theta<0||theta>180)throw new ArgumentException("Expected an angle in 0..180 degrees.");
             var all=input.ToArray();if(all.Any(t=>t==null)||all.Select(t=>t.Id).Distinct(StringComparer.Ordinal).Count()!=all.Length)throw new ArgumentException("Null/duplicate threat ID.");
             var selected=all.OrderBy(t=>t.Distance).ThenBy(t=>t.Id,StringComparer.Ordinal).ToArray();
             var kept=new List<Threat>();var decisions=new List<Decision>();

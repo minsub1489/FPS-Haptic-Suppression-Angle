@@ -7,7 +7,7 @@ namespace GCCD.Dts
     {
         public Vector3 PlayerPosition;public float PlayerYaw;public Vector3[] Supplies=new Vector3[0];
         public MissionSpawnPoint[] Markers=new MissionSpawnPoint[0];public Action<double,double> Picked;
-        public bool Interactive,Detailed;
+        public bool Interactive,Detailed,OpenArena;
         public bool ShowDistanceScale;
         public bool ShowSuppressionSectors, ShowPenaltyMarks, ShowDuplicateMarks;
         public MissionLocationScore ResponseScore;
@@ -15,7 +15,7 @@ namespace GCCD.Dts
         public Vector3[] ActualSources=new Vector3[0];public bool[] SuppressedSources;public int[] MatchedSourceIndices=new int[0];
         readonly Label[] roomLabels=new Label[MissionFloorPlan.Rooms.Length];
         readonly Label distanceScale = new Label("10 m") { name = "mapDistanceScale" };
-        Rect Plot {get{float scale=Mathf.Min((contentRect.width-28)/72,(contentRect.height-28)/78);return new Rect(contentRect.x+(contentRect.width-72*scale)/2,contentRect.y+(contentRect.height-78*scale)/2,72*scale,78*scale);}}
+        Rect Plot {get{if(OpenArena){float size=Mathf.Min(contentRect.width-44,contentRect.height-44);return new Rect(contentRect.x+(contentRect.width-size)/2,contentRect.y+(contentRect.height-size)/2,size,size);}float scale=Mathf.Min((contentRect.width-28)/72,(contentRect.height-28)/78);return new Rect(contentRect.x+(contentRect.width-72*scale)/2,contentRect.y+(contentRect.height-78*scale)/2,72*scale,78*scale);}}
         public MissionMapView()
         {
             AddToClassList("mission-map");generateVisualContent+=Draw;
@@ -34,15 +34,15 @@ namespace GCCD.Dts
         }
         public bool SelectAt(Vector2 local)
         {
-            Rect r=Plot;if(!Interactive||r.width<=0||!r.Contains(local))return false;
-            var p=MissionFloorPlan.FromMap((local.x-r.x)/r.width,(local.y-r.y)/r.height);if(Picked!=null)Picked(p.X,p.Z);return true;
+            Rect r=Plot;if(!Interactive||r.width<=0||local.x<r.xMin||local.x>r.xMax||local.y<r.yMin||local.y>r.yMax)return false;
+            var p=OpenArena?new MissionSpawnPoint{X=(local.x-r.x)/r.width*80-40,Z=40-(local.y-r.y)/r.height*80}:MissionFloorPlan.FromMap((local.x-r.x)/r.width,(local.y-r.y)/r.height);if(Picked!=null)Picked(p.X,p.Z);return true;
         }
-        Vector2 Point(double x,double z){var p=MissionFloorPlan.ToMap(x,z);var r=Plot;return new Vector2(r.x+(float)p.X*r.width,r.y+(float)p.Z*r.height);}
+        Vector2 Point(double x,double z){var p=OpenArena?new MissionSpawnPoint{X=(x+40)/80,Z=(40-z)/80}:MissionFloorPlan.ToMap(x,z);var r=Plot;return new Vector2(r.x+(float)p.X*r.width,r.y+(float)p.Z*r.height);}
         public void Refresh()
         {
             UpdateDistanceScale();
             for(int i=0;i<roomLabels.Length;i++){
-                var p=Point(MissionFloorPlan.Rooms[i].X,MissionFloorPlan.Rooms[i].Z);roomLabels[i].style.display=Detailed?DisplayStyle.Flex:DisplayStyle.None;roomLabels[i].style.left=p.x-40;roomLabels[i].style.top=p.y-7;
+                var p=Point(MissionFloorPlan.Rooms[i].X,MissionFloorPlan.Rooms[i].Z);roomLabels[i].style.display=Detailed&&!OpenArena?DisplayStyle.Flex:DisplayStyle.None;roomLabels[i].style.left=p.x-40;roomLabels[i].style.top=p.y-7;
             }
             MarkDirtyRepaint();
         }
@@ -54,19 +54,19 @@ namespace GCCD.Dts
             if (!visible) return;
             distanceScale.style.left = bounds.xMin + 8;
             distanceScale.style.top = bounds.yMax - 27;
-            distanceScale.style.width = Mathf.Max(38, bounds.width * 10 / 72);
+            distanceScale.style.width = Mathf.Max(38, bounds.width * 10 / (OpenArena?80:72));
         }
         void Draw(MeshGenerationContext ctx)
         {
             if(contentRect.width<30||contentRect.height<30)return;var p=ctx.painter2D;Rect r=Plot;
             RectShape(p,r,new Color(.08f,.12f,.14f));
-            foreach(int side in new[]{-1,1}){
+            foreach(int side in OpenArena?new int[0]:new[]{-1,1}){
                 WorldRect(p,side<0?-34:12,-18,22,68,new Color(.16f,.21f,.23f));
                 WorldRect(p,side<0?-24:20,-18,4,68,new Color(.21f,.28f,.29f));
             }
             p.lineWidth=1;p.strokeColor=new Color(.23f,.29f,.30f);
-            for(int x=-30;x<=30;x+=10)Line(p,Point(x,-25),Point(x,53));for(int z=-20;z<=50;z+=10)Line(p,Point(-36,z),Point(36,z));
-            foreach(var w in MissionFloorPlan.Walls){if(w.Bottom>1.25)continue;WorldRect(p,w.X-w.Width/2,w.Z-w.Depth/2,w.Width,w.Depth,w.Bottom>0?new Color(.85f,.65f,.31f):new Color(.58f,.65f,.64f));}
+            for(int x=-40;x<=40;x+=10)Line(p,Point(x,-40),Point(x,40));for(int z=-40;z<=40;z+=10)Line(p,Point(-40,z),Point(40,z));
+            foreach(var w in OpenArena?new MissionWall[0]:MissionFloorPlan.Walls){if(w.Bottom>1.25)continue;WorldRect(p,w.X-w.Width/2,w.Z-w.Depth/2,w.Width,w.Depth,w.Bottom>0?new Color(.85f,.65f,.31f):new Color(.58f,.65f,.64f));}
             foreach(var supply in Supplies)Circle(p,Point(supply.x,supply.z),3.5f,new Color(.47f,.78f,.61f));
             Vector2 at=Point(PlayerPosition.x,PlayerPosition.z);float yaw=PlayerYaw*Mathf.Deg2Rad;Vector2 forward=new Vector2(Mathf.Sin(yaw),-Mathf.Cos(yaw)),right=new Vector2(-forward.y,forward.x);
             if (ShowSuppressionSectors && SuppressionTheta > 0 && SuppressedSources?.Length == ActualSources.Length)
@@ -106,7 +106,7 @@ namespace GCCD.Dts
             if (ShowDistanceScale && r.width >= 72)
             {
                 float startX = r.xMin + 8;
-                float endX = startX + r.width * 10 / 72;
+                float endX = startX + r.width * 10 / (OpenArena?80:72);
                 float y = r.yMax - 7;
                 p.strokeColor = Color.white;
                 p.lineWidth = 2;

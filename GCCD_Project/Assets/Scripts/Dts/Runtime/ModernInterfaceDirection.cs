@@ -19,7 +19,7 @@ namespace GCCD.Dts
             Label(directionPane,"조끼를 바르게 입고 화면 정면을 향해 앉으세요.\n착용한 사람 기준 네 방향을 같은 세기로 확인합니다.","description");
             var row=Element(directionPane,"direction-buttons");for(int i=0;i<4;i++){int direction=i;directionButtons[i]=Button(row,ExperimentPlatform.DirectionName(i),()=>{try{platform.TestDirectionPulse(direction);directionError="";}catch(Exception e){directionError=e.Message;}},"button direction-button");directionButtons[i].name="testDirection"+i;}
             distancePane=Element(card,"");distancePane.name="distancePane";
-            Label(distancePane,"같은 앞 방향 · 같은 0.2초, 세기만 달라집니다.\n멀리 → 중간 → 가까움 순서로 눌러 비교하세요.","description");
+            Label(distancePane,"같은 앞 방향 · 메인에서 설정한 진동 시간으로 세기만 비교합니다.\n멀리 → 중간 → 가까움 순서로 눌러 비교하세요.","description");
             var settings = Element(distancePane, "direction-buttons");
             var active = platform.ConfiguredMissionStrengths;
             int[] defaults = { active.Near, active.Middle, active.Far };
@@ -38,7 +38,7 @@ namespace GCCD.Dts
             strengthStatus = Label(distancePane, "1~100 · 가까움 ≥ 중간 ≥ 멀리 · FPS 작전에 적용", "small muted");
             var distances=Element(distancePane,"direction-buttons");foreach(int value in new[]{2,1,0}){int level=value;distanceButtons[level]=Button(distances,"",()=>{try{platform.TestDistancePulse(level);directionError="";}catch(Exception e){directionError=e.Message;}},"button direction-button distance-button");distanceButtons[level].name="testDistance"+level;}
             UpdateDistanceButtons();
-            directionText=Label(card,"방향을 누르면 해당 방향으로 0.2초간 진동을 요청합니다.","direction-message");
+            directionText=Label(card,"방향을 누르면 메인에서 설정한 시간 동안 진동을 요청합니다.","direction-message");
             directionConfirm=Button(card,"방금 누른 방향에서 느껴졌어요",()=>{if(distanceMode)platform.ConfirmDistancePulse();else platform.ConfirmDirectionPulse();},"button primary");directionConfirm.name="confirmHapticCheck";directionCount=Label(card,"","small muted");
             var corrections=new Foldout{text="방향이 반대로 느껴지면 보정",value=false};card.Add(corrections);
             var front=new Toggle("앞면 좌우 반전"){value=platform.MirrorX40Front};var back=new Toggle("뒷면 좌우 반전"){value=platform.MirrorX40Back};var swap=new Toggle("앞·뒤 패널 교환"){value=platform.SwapX40Panels};

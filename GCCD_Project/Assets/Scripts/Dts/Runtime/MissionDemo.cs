@@ -11,7 +11,7 @@ namespace GCCD.Dts
             double directionTolerance = MissionDemo.ResultDirectionTolerance, double positionTolerance = MissionDemo.ResultTolerance)
         {
             if (Phase != TrialPhase.Setup || GetComponent<MissionDemo>()) return;
-            if (minimumThreatCount < 2 || maximumThreatCount < minimumThreatCount ||
+            if (minimumThreatCount < 1 || maximumThreatCount < minimumThreatCount ||
                 maximumThreatCount > MissionSpawnPlanner.MaximumThreatCount)
                 throw new ArgumentException("Invalid FPS threat-count range.");
             if (!(directionTolerance > 0 && directionTolerance <= 180) ||
@@ -21,19 +21,20 @@ namespace GCCD.Dts
             mission.Owner = this;
             mission.PlayerName = string.IsNullOrWhiteSpace(Participant) ? "Player" : Participant.Trim();
             mission.Strengths = ConfiguredMissionStrengths;
+            mission.HapticDurationMs = ConfiguredMissionDurationMs;
             mission.SuppressionTheta = suppressionTheta;
             mission.MinimumThreatCount = minimumThreatCount;
             mission.MaximumThreatCount = maximumThreatCount;
             mission.DirectionTolerance = directionTolerance;
             mission.PositionTolerance = positionTolerance;
-            mission.Physical = connectionReady;
+            ConnectEasy(); mission.Physical = connectionReady;
             enabled = false;
         }
-        public OutputReceipt MissionPulse(Threat[] threats, bool physical, MissionStrengths strengths)
+        public OutputReceipt MissionPulse(Threat[] threats, bool physical, MissionStrengths strengths, int durationMs = MissionHapticEncoding.DurationMilliseconds)
         {
             var motors = MissionHapticEncoding.Compose(threats, MissionX40Profile(), transform.position.y, strengths);
             config.AllowRaw40CalibrationProbe = true;
-            return haptics.Submit(motors, MissionHapticEncoding.DurationMilliseconds, config, !physical, true);
+            return haptics.Submit(motors, durationMs, config, !physical, true);
         }
         public void EndMission(){haptics.Stop();enabled=true;transform.SetPositionAndRotation(new Vector3(0,1.7f,0),Quaternion.identity);}
         public void StopMissionHaptics(){haptics.Stop();}
@@ -50,6 +51,7 @@ namespace GCCD.Dts
     public sealed partial class MissionDemo:MonoBehaviour
     {
         public MissionStrengths Strengths { get; internal set; } = MissionStrengths.Default;
+        public int HapticDurationMs { get; internal set; } = MissionHapticEncoding.DurationMilliseconds;
         public ExperimentPlatform Owner;public bool Physical;public Func<double> Clock;
         GameObject world,weapon,muzzle;CharacterController body;Camera cam;Color oldBackground;bool oldFog;
         readonly Dictionary<Collider,GameObject> shootable=new Dictionary<Collider,GameObject>();readonly List<GameObject> supplies=new List<GameObject>();
@@ -66,27 +68,33 @@ namespace GCCD.Dts
         void Start()
         {
             originalLayer=gameObject.layer;gameObject.layer=30;cam=GetComponent<Camera>();oldBackground=cam.backgroundColor;oldFog=RenderSettings.fog;
-            transform.SetPositionAndRotation(new Vector3(-22,1.77f,-12),Quaternion.identity);yaw=0;
+            transform.SetPositionAndRotation(ArenaCenter,Quaternion.identity);yaw=0;
             body=gameObject.AddComponent<CharacterController>();body.height=1.8f;body.center=new Vector3(0,-.8f,0);body.radius=.3f;body.stepOffset=.25f;
             world=new GameObject("MISSION ONLY · Photographed freight terminal");BuildEnvironment();Physics.SyncTransforms();
-            spawnSeed=UnityEngine.Random.Range(1,int.MaxValue);rng=new System.Random(spawnSeed);
-            var points=MissionSpawnPlanner.Plan(spawnSeed,5,transform.position.x,transform.position.z,0,false,Occupied,true);foreach(var p in points)SpawnEnemy(new Vector3((float)p.X,1.9f,(float)p.Z));
+            spawnSeed=IsMainExperiment?mainSettings.random_seed:UnityEngine.Random.Range(1,int.MaxValue);rng=new System.Random(spawnSeed);
+
             weapon=RealModel("akm",Vector3.zero,.88f,Pbr("akm"),false,Quaternion.AngleAxis(90,Vector3.forward)*Quaternion.Euler(0,90,180));weaponTop=weapon.GetComponentsInChildren<Renderer>().Max(r=>r.bounds.max.y);foreach(var r in weapon.GetComponentsInChildren<Renderer>())r.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;weapon.transform.SetParent(transform,false);weapon.transform.localPosition=new Vector3(.22f,-weaponTop-.08f,.56f);weapon.transform.localRotation=Quaternion.identity;
             foreach(var c in weapon.GetComponentsInChildren<Collider>())Destroy(c);
             muzzle=GameObject.CreatePrimitive(PrimitiveType.Sphere);muzzle.name="Muzzle flash";Destroy(muzzle.GetComponent<Collider>());muzzle.transform.SetParent(transform);muzzle.transform.localPosition=new Vector3(.17f,-.08f,1.0f);muzzle.transform.localScale=new Vector3(.07f,.07f,.16f);var glow=new Material(Shader.Find("Standard"));glow.EnableKeyword("_EMISSION");glow.SetColor("_EmissionColor",new Color(6,3,.5f));muzzle.GetComponent<Renderer>().sharedMaterial=glow;ownedVisuals.Add(glow);muzzle.SetActive(false);
             muzzleLight=new GameObject("Shot light").AddComponent<Light>();muzzleLight.transform.SetParent(transform);muzzleLight.transform.localPosition=new Vector3(0,0,.8f);muzzleLight.color=new Color(1,.65f,.25f);muzzleLight.range=7;muzzleLight.intensity=0;
-            gunAudio=gameObject.AddComponent<AudioSource>();gunAudio.spatialBlend=0;gunAudio.playOnAwake=false;gunAudio.volume=.65f;gunAudio.priority=32;shotClip=Resources.Load<AudioClip>("Realism/Audio/rifle-shot");reloadClip=Resources.Load<AudioClip>("Realism/Audio/reload");if(!shotClip)throw new InvalidOperationException("Rifle audio missing.");
+            gunAudio=gameObject.AddComponent<AudioSource>();gunAudio.spatialBlend=0;gunAudio.playOnAwake=false;gunAudio.volume=.65f;gunAudio.priority=32;shotClip=Resources.Load<AudioClip>(IsSurvival ? "Defense/Audio/AKM/akm-fire" : "Realism/Audio/rifle-shot");reloadClip=Resources.Load<AudioClip>("Realism/Audio/reload");if(!shotClip)throw new InvalidOperationException("Rifle audio missing.");
             var finish=gameObject.AddComponent<MissionImageEffect>();finish.enabled=true;
             BuildPresentation();
+            if (IsSurvival)
+            {
+                survivalSounds = new ZombieAudio.Clips();
+                ApplyPause(true, false);
+                return;
+            }
             started=Now;nextThreat=started+5;
             string safeName = System.Text.RegularExpressions.Regex.Replace(PlayerName, @"[^\p{L}\p{N}_-]+", "_").Trim('_');
             if (safeName.Length == 0) safeName = "Player";
             if (safeName.Length > 32) safeName = safeName.Substring(0, 32);
             string id = $"{DateTime.UtcNow:yyyyMMddTHHmmss}_{Guid.NewGuid().ToString("N").Substring(0, 8)}";
-            folder = Path.Combine(MissionDataRoot, $"{id}_{safeName}_{SuppressionTheta}deg_{MinimumThreatCount}-{MaximumThreatCount}");
+            folder = Path.Combine(string.IsNullOrEmpty(Owner.DataRootOverride)?MainDataRoot:Owner.DataRootOverride, $"{id}_{safeName}_{SuppressionTheta}deg_{MinimumThreatCount}-{MaximumThreatCount}");
             Directory.CreateDirectory(folder);
             SessionStore.AtomicWrite(Path.Combine(folder,"layout.json"),JsonUtility.ToJson(new MissionLayoutRecord{seed=spawnSeed,enemy_positions=EnemyPositions},true));
-            SetPaused(false);
+            SetPaused(false);BeginMainStudy();
         }
         [Serializable] class MissionLayoutRecord{public int seed;public Vector3[] enemy_positions;}
         bool Occupied(double x,double z){return Physics.CheckBox(new Vector3((float)x,1.8f,(float)z),new Vector3(.7f,.65f,.7f),Quaternion.identity,~0,QueryTriggerInteraction.Ignore);}
@@ -105,6 +113,8 @@ namespace GCCD.Dts
         {var p=GameObject.CreatePrimitive(shape);p.transform.SetParent(parent.transform,false);p.transform.localPosition=at;p.transform.localScale=scale;p.transform.localRotation=rotation==default(Quaternion)?Quaternion.identity:rotation;p.GetComponent<Renderer>().sharedMaterial=material;Destroy(p.GetComponent<Collider>());}
         void Update()
         {
+            if (IsSurvival) { UpdateSurvivalControls(); return; }
+            if(IsMainExperiment){TickMainExperiment();if(IsThreatResponse||MainFault||mainSession?.State==GCCD.Dts.Recognition.StudyState.Paused)return;}
             if (Input.GetKeyDown(KeyCode.Tab) || (MapVisible && Input.GetKeyDown(KeyCode.Escape)))
             {
                 ToggleMap();
@@ -117,13 +127,13 @@ namespace GCCD.Dts
             StepMovement(new Vector2(Input.GetAxisRaw("Horizontal"),Input.GetAxisRaw("Vertical")),Input.GetKeyDown(KeyCode.Space),Input.GetKey(KeyCode.LeftShift),Time.deltaTime);
             SetAiming(Input.GetMouseButton(1));if(Input.GetMouseButton(0))Fire(transform.forward);if(Input.GetKeyDown(KeyCode.R))Reload();if(Input.GetKeyDown(KeyCode.E))CollectNearby();
             StepWeapon(Time.deltaTime);
-            if(TryCompleteMission())return;
-            if(Now>=nextThreat&&Now-lastThreat>3)ThreatEvent();
+            if(!IsMainExperiment&&TryCompleteMission())return;
+            if(!IsMainExperiment&&Now>=nextThreat&&Now-lastThreat>3)ThreatEvent();
         }
         public void SetAiming(bool value){aiming=value&&!IsReloading&&!paused;}
         public void StepWeapon(float dt)
         {
-            if(!weapon||!cam)return;if(reloadUntil>0&&Now>=reloadUntil){ammo=30;reloadUntil=0;}
+            if(!weapon||!cam)return;if(reloadUntil>0&&Now>=reloadUntil){if(IsSurvival)RefillSurvivalMagazine();else ammo=30;reloadUntil=0;}
             aimBlend=Mathf.Lerp(aimBlend,aiming?1:0,1-Mathf.Exp(-dt*15));recoil=Mathf.MoveTowards(recoil,0,dt*12);
             cam.fieldOfView=Mathf.Lerp(previousFov,42,aimBlend);
             Vector3 hip=new Vector3(.22f,-weaponTop-.08f,.56f),ads=new Vector3(0,-weaponTop-.012f,.47f);float bob=Mathf.Sin(Time.time*10)*.006f*walkAmount*(1-aimBlend);
@@ -131,17 +141,18 @@ namespace GCCD.Dts
             muzzle.transform.localPosition=Vector3.Lerp(new Vector3(.22f,-.1f,1),new Vector3(0,-.01f,.95f),aimBlend);
             bool flash=Now<flashUntil;muzzle.SetActive(flash);muzzleLight.intensity=flash?2.5f:0;
         }
-        public bool Reload(){if(paused||complete||IsReloading||ammo==30)return false;reloadUntil=Now+1.7;aiming=false;if(reloadClip)gunAudio.PlayOneShot(reloadClip,.65f);return true;}
+        public bool Reload(){if(paused||complete||IsReloading||ammo==(IsSurvival?GameSettings.magazine:30)||(IsSurvival&&SurvivalReserve==0))return false;reloadUntil=Now+(IsSurvival?GameSettings.reloadSeconds:1.7);aiming=false;if(reloadClip)gunAudio.PlayOneShot(reloadClip,.65f);return true;}
         public bool CollectNearby(){if(paused||complete)return false;var item=supplies.FirstOrDefault(s=>s&&Vector3.Distance(s.transform.position,transform.position)<3);if(!item)return false;supplies.Remove(item);Destroy(item);collected++;nextThreat=Math.Min(nextThreat,Now+.8);return true;}
         public bool Fire(Vector3 direction)
         {
             if(paused||complete||IsReloading||Now<nextShot||ammo==0)return false;
-            nextShot=Now+.13;ammo--;fired++;recoil=Mathf.Min(5,recoil+1.4f);flashUntil=Now+.045;gunAudio.pitch=UnityEngine.Random.Range(.96f,1.04f);gunAudio.PlayOneShot(shotClip);
+            nextShot=Now+(IsSurvival?GameSettings.shotInterval:.13);ammo--;fired++;recoil=Mathf.Min(5,recoil+1.4f);flashUntil=Now+.045;gunAudio.pitch=UnityEngine.Random.Range(.96f,1.04f);gunAudio.PlayOneShot(shotClip);
             RaycastHit hit;bool didHit=Physics.Raycast(transform.position,direction,out hit,90,~(1<<30),QueryTriggerInteraction.Ignore);
-            bool success=didHit&&shootable.ContainsKey(hit.collider);
-            if(success){hits++;lastHit=Now;var target=shootable[hit.collider];shootable.Remove(hit.collider);Destroy(target);}
+            bool success=didHit && (IsSurvival ? HitSurvivalZombie(hit.collider) : shootable.ContainsKey(hit.collider));
+            if(success && !IsSurvival){hits++;lastHit=Now;var target=shootable[hit.collider];shootable.Remove(hit.collider);Destroy(target);}
             PresentShot(didHit?hit.point:transform.position+direction.normalized*90);
-            if(didHit)Impact(hit.point,hit.normal);
+            if (success && IsSurvival) PresentZombieBlood(hit.point, hit.normal);
+            else if(didHit)Impact(hit.point,hit.normal);
             return success;
         }
         void Impact(Vector3 p,Vector3 n){PresentImpact(p,n);}
@@ -165,20 +176,22 @@ namespace GCCD.Dts
         {
             var policy = ThreatPolicy.Apply(threats, SuppressionTheta);
             var retained = new HashSet<string>(policy.Kept.Select(t => t.Id), StringComparer.Ordinal);
-            var receipt = Owner.MissionPulse(policy.Kept, Physical, Strengths);
+            var receipt = Owner.MissionPulse(policy.Kept, Physical, Strengths, HapticDurationMs);
             output = receipt.simulated ? "화면 체험 · 위치를 표시해 주세요" : receipt.submitted ? "위치 응답 대기" : "조끼 출력 실패 · 체험 응답";
             BeginThreatResponse(threats, receipt, threats.Select(t => !retained.Contains(t.Id)).ToArray());
             ThreatEventsOccurred++;
         }
         public void SetPaused(bool value)
         {
+            if (IsSurvival) { if (value) PauseSurvival(); else if (!SurvivalBetweenRounds) ApplyPause(false,false); return; }
+            if(IsMainExperiment&&mainSession!=null){if(value)PauseMainExperiment();else ResumeMainExperiment();return;}
             if(!value&&(IsThreatResponse||complete))return;
             if(value&&IsThreatResponse&&RealNow<responseReadyAt)responseRecord.pulse_interrupted=true;
             ApplyPause(value,value);
         }
-        void OnApplicationFocus(bool focused){if(!focused)SetPaused(true);}
+        void OnApplicationFocus(bool focused){if(!focused && !IsMainExperiment)SetPaused(true);}
         public void Exit(){if(exited)return;exited=true;Cleanup();Owner.EndMission();Destroy(this);}
-        void Cleanup(){gameObject.layer=originalLayer;AbortThreatResponse();if(!string.IsNullOrEmpty(folder))ExportMissionData();if(Owner)Owner.StopMissionHaptics();if(cam){cam.backgroundColor=oldBackground;RenderSettings.fog=oldFog;RestoreEnvironment();}if(gunAudio){gunAudio.Stop();Destroy(gunAudio);}if(muzzle)Destroy(muzzle);if(muzzleLight)Destroy(muzzleLight.gameObject);var effect=GetComponent<MissionImageEffect>();if(effect)Destroy(effect);if(world)Destroy(world);if(weapon)Destroy(weapon);if(body)Destroy(body);}
+        void Cleanup(){if (IsSurvival) { ClearSurvivalProjectiles(); FinishSurvivalRound("aborted"); survivalSounds?.Dispose(); survivalSounds = null; } DisposeMainStudy();gameObject.layer=originalLayer;AbortThreatResponse();if(!string.IsNullOrEmpty(folder))ExportMissionData();if(Owner)Owner.StopMissionHaptics();if(cam){cam.backgroundColor=oldBackground;RenderSettings.fog=oldFog;RestoreEnvironment();}if(gunAudio){gunAudio.Stop();Destroy(gunAudio);}if(muzzle)Destroy(muzzle);if(muzzleLight)Destroy(muzzleLight.gameObject);var effect=GetComponent<MissionImageEffect>();if(effect)Destroy(effect);if(world)Destroy(world);if(weapon)Destroy(weapon);if(body)Destroy(body);}
         void OnDestroy(){if(!exited)Cleanup();}
     }
 }

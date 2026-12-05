@@ -14,6 +14,7 @@ namespace GCCD.Dts
         double RealNow {get{return Clock!=null?Clock():Time.realtimeSinceStartupAsDouble;}}
         public void ToggleMap()
         {
+            if(IsMainExperiment){if(!IsThreatResponse&&!complete)SetPaused(!paused);return;}
             if (complete || IsThreatResponse || (paused && !MapVisible)) return;
             bool opening = !MapVisible;
             ApplyPause(opening, false);
@@ -21,7 +22,7 @@ namespace GCCD.Dts
         }
         public bool SetCrouched(bool value)
         {
-            if(paused||complete||!body)return false;if(value==crouched)return true;
+            if(IsMainExperiment||paused||complete||!body)return false;if(value==crouched)return true;
             Vector3 feet=transform.position-Vector3.up*(crouched?CrouchEye:StandingEye);
             if(!value){foreach(var c in Physics.OverlapCapsule(feet+Vector3.up*.34f,feet+Vector3.up*(StandingHeight-.34f),.30f,~0,QueryTriggerInteraction.Ignore))if(c!=body)return false;}
             body.enabled=false;crouched=value;body.height=value?CrouchHeight:StandingHeight;body.center=Vector3.up*(body.height/2-(value?CrouchEye:StandingEye));transform.position=feet+Vector3.up*(value?CrouchEye:StandingEye);body.enabled=true;
@@ -29,7 +30,7 @@ namespace GCCD.Dts
         }
         public void StepMovement(Vector2 input,bool jump,bool sprint,float dt)
         {
-            if(paused||complete||!body||dt<=0)return;dt=Mathf.Min(dt,.05f);
+            if(IsMainExperiment||paused||complete||!body||dt<=0)return;dt=Mathf.Min(dt,.05f);
             bool grounded=body.isGrounded;if(grounded&&vertical<0)vertical=-2;
             if(jump&&grounded&&!crouched)vertical=Mathf.Sqrt(2*Gravity*JumpHeight);
             float gravity = !grounded && vertical <= 0 ? Gravity * FallGravityMultiplier : Gravity;
@@ -42,6 +43,7 @@ namespace GCCD.Dts
         void ApplyPause(bool value,bool stopOutput)
         {
             playClock.SetPaused(value,RealNow);paused=value;
+            if (IsSurvival) PauseSurvivalAudio(value);
             if(value){aiming=false;MapVisible=false;if(gunAudio)gunAudio.Stop();if(muzzle)muzzle.SetActive(false);if(muzzleLight)muzzleLight.intensity=0;if(stopOutput&&Owner)Owner.StopMissionHaptics();}
             else nextShot=System.Math.Max(nextShot,Now+.15);
             Cursor.lockState=value?CursorLockMode.None:CursorLockMode.Locked;Cursor.visible=value;

@@ -1,0 +1,7 @@
+Zombie by Pixelhouse
+Source: https://opengameart.org/content/zombie
+License: Creative Commons Attribution 3.0
+https://creativecommons.org/licenses/by/3.0/
+Original FBX mesh, walk/fury/death animations, diffuse/specular/normal textures.
+Runtime game adaptation: rescaling, material setup, animation pacing, hit and death presentation. Original artist Read First included.
+Pixelhouse: http://www.pixelhouse.com.ar

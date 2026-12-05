@@ -18,7 +18,8 @@ namespace GCCD.Dts
         public bool Toggle(double x,double z)
         {
             Angles.Finite(x);Angles.Finite(z);
-            if(x<MissionFloorPlan.MinX||x>MissionFloorPlan.MaxX||z<MissionFloorPlan.MinZ||z>MissionFloorPlan.MaxZ)throw new ArgumentException("지도 안을 선택하세요.");
+            // The response view uses the centered80m square, not the former asymmetric building map.
+            if(x < -40||x > 40||z < -40||z > 40)throw new ArgumentException("지도 안을 선택하세요.");
             if(!Active)return false;
             int index=markers.FindIndex(p=>(p.X-x)*(p.X-x)+(p.Z-z)*(p.Z-z)<2.25);
             if (index >= 0) markers.RemoveAt(index);

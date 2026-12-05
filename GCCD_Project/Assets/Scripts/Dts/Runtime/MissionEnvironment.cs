@@ -21,6 +21,8 @@ namespace GCCD.Dts
             previousFogColor=RenderSettings.fogColor;previousFogMode=RenderSettings.fogMode;previousFogDensity=RenderSettings.fogDensity;previousFogStart=RenderSettings.fogStartDistance;previousFogEnd=RenderSettings.fogEndDistance;
             previousFarClip=cam.farClipPlane;previousHdr=cam.allowHDR;previousMsaa=cam.allowMSAA;
             foreach(var light in FindObjectsByType<Light>(FindObjectsSortMode.None))if(light.enabled){light.enabled=false;disabledLights.Add(light);}
+            if (IsSurvival) { BuildSurvivalArena(); return; }
+            if(IsMainExperiment){BuildCenteredPlane();return;}
             RenderSettings.skybox=Resources.Load<Material>("Realism/Materials/sky");RenderSettings.ambientMode=AmbientMode.Trilight;RenderSettings.ambientSkyColor=new Color(.44f,.48f,.54f);RenderSettings.ambientEquatorColor=new Color(.25f,.27f,.3f);RenderSettings.ambientGroundColor=new Color(.14f,.13f,.12f);RenderSettings.ambientIntensity=.8f;RenderSettings.reflectionIntensity=.7f;
             RenderSettings.fogColor=new Color(.40f,.43f,.46f);RenderSettings.fogMode=FogMode.Exponential;RenderSettings.fogDensity=.006f;cam.clearFlags=CameraClearFlags.Skybox;cam.allowHDR=true;cam.allowMSAA=true;cam.farClipPlane=250;
             level=new GameObject("PBR freight terminal");level.transform.SetParent(world.transform);

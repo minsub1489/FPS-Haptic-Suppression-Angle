@@ -20,7 +20,7 @@ namespace GCCD.Dts
             resultSectorToggle.RegisterValueChangedCallback(evt =>
             {
                 resultMap.ShowSuppressionSectors = evt.newValue;
-                resultMap.Refresh();
+                resultMap.OpenArena=true;resultMap.Refresh();
             });
             var overlays = Element(left, "row");
             overlays.Add(resultSectorToggle);
@@ -32,8 +32,8 @@ namespace GCCD.Dts
                 toggle.style.marginLeft = 18;
                 overlays.Add(toggle);
             }
-            resultPenaltyToggle.RegisterValueChangedCallback(evt => { resultMap.ShowPenaltyMarks = evt.newValue; resultMap.Refresh(); });
-            resultDuplicateToggle.RegisterValueChangedCallback(evt => { resultMap.ShowDuplicateMarks = evt.newValue; resultMap.Refresh(); });
+            resultPenaltyToggle.RegisterValueChangedCallback(evt => { resultMap.ShowPenaltyMarks = evt.newValue; resultMap.OpenArena=true;resultMap.Refresh(); });
+            resultDuplicateToggle.RegisterValueChangedCallback(evt => { resultMap.ShowDuplicateMarks = evt.newValue; resultMap.OpenArena=true;resultMap.Refresh(); });
             resultMap=new MissionMapView{Detailed=true,ShowDistanceScale=true};resultMap.name="resultMap";left.Add(resultMap);
             var side=Element(body,"results-side");resultComparison=Label(side,"","small muted");resultEventList=new ScrollView();resultEventList.AddToClassList("results-event-list");side.Add(resultEventList);resultDetails=Label(side,"","results-details");
             resultNote=Label(shell,"","results-note");
@@ -94,7 +94,7 @@ namespace GCCD.Dts
                 else {resultMap.ActualSources=new Vector3[0];resultMap.SuppressedSources=null;SetResponseOverlays(null);resultMap.SuppressionTheta=0;resultSectorToggle.SetEnabled(false);resultMap.Markers=new MissionSpawnPoint[0];resultMap.MatchedSourceIndices=new int[0];resultMap.PlayerPosition=mission.transform.position;resultDetails.text="완료된 위협 응답이 없습니다.\n정확도와 평균 오차는 —로 표시합니다.";}
                 resultPath.text=mission.CsvFolder;resultsBuilt=true;
             }
-            resultMap.Refresh();resultSaveStatus.text=mission.ExportsReady?"CSV 자동 저장 완료 · summary.csv / events.csv / positions.csv":mission.ExportError;
+            resultMap.OpenArena=true;resultMap.Refresh();resultSaveStatus.text=mission.ExportsReady?"CSV 자동 저장 완료 · summary.csv / events.csv / positions.csv":mission.ExportError;
         }
         void SetResultCriteria(double position, double direction, bool useProximity = true, bool countDuplicates = true, bool deductWrong = false, bool compensateSides = false)
         {

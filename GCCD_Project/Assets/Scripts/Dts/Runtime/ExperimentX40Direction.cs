@@ -35,6 +35,13 @@ namespace GCCD.Dts
             string path=Path.Combine(Application.persistentDataPath,"DtsSettings","x40_layout.json");Directory.CreateDirectory(Path.GetDirectoryName(path));SessionStore.AtomicWrite(path,JsonUtility.ToJson(Options,true));testText="배열을 보정했습니다. 방향과 거리 세기를 다시 확인하세요.";
         }
         public MissionStrengths ConfiguredMissionStrengths { get; private set; } = MissionStrengths.Default;
+        public int ConfiguredMissionDurationMs { get; private set; } = MissionHapticEncoding.DurationMilliseconds;
+        public void SetMissionDuration(int milliseconds)
+        {
+            MissionHapticEncoding.DurationFromSeconds(milliseconds/1000.0);
+            if(ConfiguredMissionDurationMs==milliseconds)return;
+            ResetPendingHapticCheck();ConfiguredMissionDurationMs=milliseconds;
+        }
         public void SetMissionStrengths(int near, int middle, int far)
         {
             var strengths = new MissionStrengths(near, middle, far);
@@ -54,12 +61,12 @@ namespace GCCD.Dts
             lastDirection=lastDistance=-1;pulseSubmitted=false;
             ConnectEasy();if(!connectionReady)throw new InvalidOperationException(connectionText);
             haptics.Stop();physicalProbe=true;config.AllowRaw40CalibrationProbe=true;
-            var receipt=haptics.Submit(frame,MissionHapticEncoding.DurationMilliseconds,config,false,true);
-            nextCheckPulse=now+.5;lastDirection=lastDistance=-1;pulseSubmitted=receipt.submitted;feltPulse=false;
+            var receipt=haptics.Submit(frame,ConfiguredMissionDurationMs,config,false,true);
+            nextCheckPulse=now+ConfiguredMissionDurationMs/1000.0+.1;lastDirection=lastDistance=-1;pulseSubmitted=receipt.submitted;feltPulse=false;
             if(receipt.submitted){if(distanceCheck)lastDistance=level;else lastDirection=direction;}
-            testText=receipt.submitted?(distanceCheck?DistanceName(level)+" · 앞 방향":DirectionName(direction)+" 방향")+"으로 0.2초 요청했습니다. 느껴졌나요?":"출력 실패 · "+receipt.error;
+            testText=receipt.submitted?(distanceCheck?DistanceName(level)+" · 앞 방향":DirectionName(direction)+" 방향")+"으로 "+(ConfiguredMissionDurationMs/1000.0).ToString("0.###",System.Globalization.CultureInfo.InvariantCulture)+"초 요청했습니다. 느껴졌나요?":"출력 실패 · "+receipt.error;
             string directory=Path.Combine(Root,"CALIBRATION");Directory.CreateDirectory(directory);
-            var record=new HapticCheckRecord{kind=distanceCheck?"X40_DISTANCE_CHECK":"X40_DIRECTION_CHECK",mapping=X40MappingVersion,haptic_encoding=MissionHapticEncoding.Version,bearing=direction*90,distance_m=MissionHapticEncoding.CheckDistance(level),intensity_low=ConfiguredMissionStrengths.Far/100.0,intensity_middle=ConfiguredMissionStrengths.Middle/100.0,intensity_high=ConfiguredMissionStrengths.Near/100.0,duration_ms=MissionHapticEncoding.DurationMilliseconds,motors=frame,receipt=receipt};
+            var record=new HapticCheckRecord{kind=distanceCheck?"X40_DISTANCE_CHECK":"X40_DIRECTION_CHECK",mapping=X40MappingVersion,haptic_encoding=MissionHapticEncoding.Version,bearing=direction*90,distance_m=MissionHapticEncoding.CheckDistance(level),intensity_low=ConfiguredMissionStrengths.Far/100.0,intensity_middle=ConfiguredMissionStrengths.Middle/100.0,intensity_high=ConfiguredMissionStrengths.Near/100.0,duration_ms=ConfiguredMissionDurationMs,motors=frame,receipt=receipt};
             SessionStore.AtomicWrite(Path.Combine(directory,(distanceCheck?"distance-":"direction-")+Guid.NewGuid().ToString("N")+".json"),JsonUtility.ToJson(record,true));
             return receipt;
         }
