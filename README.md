@@ -1,4 +1,4 @@
-# Haptic Angle Lab
+# FPS 다중 위협 환경에서의 거리 우선 햅틱 억제각 비교
 
 Unity와 bHaptics TactSuit X40을 사용해, 여러 FPS 위협이 동시에 발생할 때 가까운 위협의 진동을 우선 전달하는 캡스톤 프로젝트다. 방향 인지 실험과 중앙 방어 생존전은 같은 거리 우선 억제 규칙을 사용한다.
 
@@ -29,7 +29,7 @@ Unity와 bHaptics TactSuit X40을 사용해, 여러 FPS 위협이 동시에 발�
 
 - [각도 억제 구현](GCCD_Project/Assets/Scripts/Dts/Core/ThreatPolicy.cs), [실험 모드](GCCD_Project/Assets/Scripts/Dts/Runtime/MissionMainExperiment.cs), [게임 모드](GCCD_Project/Assets/Scripts/Dts/Runtime/MissionSurvival.cs), [게임 로그](GCCD_Project/Assets/Scripts/Dts/Runtime/SurvivalRecording.cs)
 - 로비의 **CSV 저장 폴더 열기**에서 실험 기록을, **게임 CSV 폴더 열기**에서 게임 기록을 확인한다. 지표의 단위와 집계 기준은 [연구 설계·결과](docs/CAPSTONE_STUDY.md#로그와-집계)에 정리했다.
-- 기존 버전의 배포 파일과 설명은 [GitHub Releases](https://github.com/minsub1489/GCCD/releases)와 [변경 이력](STATE.md)을 참고한다.
+- 기존 버전의 배포 파일과 설명은 [GitHub Releases](https://github.com/minsub1489/FPS-Haptic-Suppression-Angle/releases)와 [변경 이력](STATE.md)을 참고한다.
 
 ```bash
 bash scripts/run-core-tests.sh
