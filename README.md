@@ -28,7 +28,7 @@ Unity와 bHaptics TactSuit X40을 사용해, 여러 FPS 위협이 동시에 발�
 ## 코드와 데이터
 
 - [각도 억제 구현](GCCD_Project/Assets/Scripts/Dts/Core/ThreatPolicy.cs), [실험 모드](GCCD_Project/Assets/Scripts/Dts/Runtime/MissionMainExperiment.cs), [게임 모드](GCCD_Project/Assets/Scripts/Dts/Runtime/MissionSurvival.cs), [게임 로그](GCCD_Project/Assets/Scripts/Dts/Runtime/SurvivalRecording.cs)
-- 두 모드의 로비에서 **CSV 저장 폴더 열기**로 기록을 확인할 수 있다. 지표의 단위와 집계 기준은 [연구 설계·결과](docs/CAPSTONE_STUDY.md#로그와-집계)에 정리했다.
+- 로비의 **CSV 저장 폴더 열기**에서 실험 기록을, **게임 CSV 폴더 열기**에서 게임 기록을 확인한다. 지표의 단위와 집계 기준은 [연구 설계·결과](docs/CAPSTONE_STUDY.md#로그와-집계)에 정리했다.
 - 기존 버전의 배포 파일과 설명은 [GitHub Releases](https://github.com/minsub1489/GCCD/releases)와 [변경 이력](STATE.md)을 참고한다.
 
 ```bash
