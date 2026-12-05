@@ -1,19 +1,15 @@
-# GCCD 개발 인수인계
+# 거리 우선 햅틱 억제각 프로젝트 개발 인수인계
 
-기준 시점은 2026-11-30 KST다. Unity FPS 앱 안에 **위협 방향 인지 실험**과 **좀비 생존 게임**이 있다. 실험은 억제각마다 위협의 방향과 위치를 얼마나 정확하게 표시하는지 측정한다. 게임은 억제 기능이 생존 시간, 방향 전환, 명중, 처치에 어떤 차이를 만드는지 같은 배치에서 비교한다.
-
-이 문서를 앱의 인수인계 기준으로 사용한다. 앞으로 앱을 변경할 때마다 작업 날짜, 달라진 동작, 수정 위치, 빌드·검증 결과와 남은 확인을 이 파일에 기록한다.
+최종 Unity 소스는 [GitHub의 main 브랜치](https://github.com/minsub1489/FPS-Haptic-Suppression-Angle/tree/main)에 있다. 같은 거리 우선 정책을 사용하는 **위협 방향 인지 실험**과 **중앙 방어 게임**을 포함한다. 실험 모드는 각도별 위치 응답을 기록하고, 게임 모드 v10은 같은 위협 배치를 공유하는 두 조건의 대응을 비교한다. 각도 선정 근거와 결과는 [연구 설계와 결과](docs/CAPSTONE_STUDY.md)를 참고한다.
 
 ## 1. 새 환경에서 시작
 
-1. 이 문서와 같은 배포 폴더의 [GCCD-Source-Snapshot.zip](GCCD-Source-Snapshot.zip)을 풀고, 최상위 `STATE.md`를 연다. 소스 ZIP에는 `GCCD_Project/`, 테스트, 에셋과 출처 문서가 들어 있다. 기존 컴퓨터에 최신 작업 사본이 있다면 그 사본과 이 문서를 사용해도 된다.
-2. Unity Hub에서 **Unity 6000.3.24f1**과 macOS·Windows Build Support를 설치한다. Hub에서 `GCCD_Project`를 열고 `Assets/Scenes/DistancePriorityStudy.unity`를 Play한다. 에셋 최초 가져오기가 끝날 때까지 기다린다. `Packages/manifest.json`과 `packages-lock.json`의 버전을 따른다.
-3. 장비가 없는 환경에서는 로비에서 **진동 사용**을 끄고 실험 시작 또는 게임 시작을 누른다. 게임은 설정 후 **라운드 시작**을 한 번 더 누른다.
-4. 배포는 아래 빌드 절차를 따른다. 측정 PC를 옮길 때 기존 실험·게임 결과는 각 모드의 CSV 폴더에서 별도로 복사한다.
+1. 저장소의 `main` 소스를 클론하거나 GitHub의 **Code → Download ZIP**으로 받는다.
+2. Unity Hub에서 **Unity 6000.3.24f1**로 `GCCD_Project`를 열고 `Assets/Scenes/DistancePriorityStudy.unity`에서 Play를 누른다. 실행 파일을 만들려면 대상 운영체제의 Unity Build Support를 설치한다.
+3. 장비를 사용할 때는 bHaptics Player에서 X40을 페어링한 뒤 로비의 **진동 · 방향/거리 확인**을 연다. 장비 없이 체험할 때는 **진동 사용**을 끈다.
+4. 새 실행 파일은 [빌드와 검증](#7-빌드와-검증) 절차로 만든다. 측정 PC를 옮길 때는 각 모드의 CSV 폴더에서 기존 실험 기록을 별도로 옮긴다.
 
-원래 작업 사본은 ChatGPT 프로젝트의 `work/github-main-upload/`다. 브랜치는 `fix/gccd-zip-centered-experiment`, 기준 커밋은 `bf5972ea2e712d475ee8a8d3d4120da248805f2d`다. **제공한 소스 스냅샷이 최신 상태**이며 기준 커밋 이후의 로컬 수정과 미추적 파일도 포함한다. GitHub의 [GCCD 저장소](https://github.com/minsub1489/GCCD)와 이전 Releases는 과거 이력을 확인할 때 사용한다. 이번 스냅샷은 원격에 푸시하지 않았다. Git 이력 없이 현재 스냅샷에서 작업을 계속할 때는 이 디렉터리에서 새 저장소를 초기화할 수 있다.
-
-배포 실행본은 [macOS](GCCD-macOS-HapticOnly.zip), [Windows](GCCD-Windows-HapticOnly.zip)다. 압축을 모두 풀고 `GCCD.app` 또는 `GCCD.exe`를 연다. 소스 스냅샷에는 새 빌드로 생성하는 Unity `Library/`, `Builds/`, 로그, 참가자 자료와 별도 설치 대상인 공식 SDK가 들어 있지 않다. 원래 ChatGPT 프로젝트의 `sources/`와 사용자 문서 폴더의 기존 빌드는 참조·보관용이다.
+저장소에는 Unity 소스와 에셋, 테스트, 출처 문서가 있다. Unity가 생성하는 `Library/`, `Builds/`, 실제 참가자 원본 기록과 공식 SDK2는 설치 환경에서 관리한다.
 
 ## 2. 실험 모드
 
